@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Power Motif</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+  <div id="app"></div>
+
+  <script>
+    // ===== STATE =====
+    const state = {
+      currentPage: 'home',
+      loggedIn: false,
+      username: '',
+      money: 45.5,
+      points: 320,
+      monthlyGoal: 100,
+      showEditGoal: false,
+      notifications: [
+        { id: 1, message: 'Great job turning off lights!', time: '2 hours ago' },
+        { id: 2, message: "You\'re on a 5-day streak!", time: '1 day ago' }
+      ],
+      showNotifications: false,
+      quests: [
+        { id: 1, name: 'Turn off lights', reward: 10, money: 2.50, completed: false },
+        { id: 2, name: 'Unplug chargers', reward: 15, money: 3.00, completed: false },
+        { id: 3, name: 'Adjust thermostat', reward: 20, money: 5.00, completed: false },
+        { id: 4, name: 'Take shorter shower', reward: 25, money: 6.00, completed: false }
+      ],
+      routines: [
+        { id: 1, name: 'Turn off lights', time: '22:00' },
+        { id: 2, name: 'Unplug devices', time: '23:00' }
+      ],
+      newRoutine: { name: '', time: '' },
+      shopItems: [
+        { id: 1, name: 'Smart Light Bulbs', cost: 150, icon: '💡' },
+        { id: 2, name: 'Power Strips', cost: 80, icon: '🔌' },
+        { id: 3, name: 'Programmable Thermostat', cost: 200, icon: '🌡️' },
+        { id: 4, name: 'Solar Phone Charger', cost: 120, icon: '☀️' },
+        { id: 5, name: 'LED Desk Lamp', cost: 90, icon: '🔦' },
+        { id: 6, name: 'Energy Monitor Device', cost: 160, icon: '📊' }
+      ],
+      leaderboard: [
+        { rank: 1, name: 'Alex', points: 850, saved: 212.50 },
+        { rank: 2, name: 'Jordan', points: 720, saved: 180.00 },
+        { rank: 3, name: 'You', points: 320, saved: 45.50, isUser: true },
+        { rank: 4, name: 'Sam', points: 280, saved: 70.00 },
+        { rank: 5, name: 'Casey', points: 150, saved: 37.50 }
+      ]
+    };
+
+    // ===== HELPERS / ACTIONS =====
+    function goToPage(page) {
+      state.currentPage = page;
+      state.showNotifications = false;
+      render();
+    }
+
+    function login() {
+      const input = document.getElementById('usernameInput');
+      const name = (input?.value || '').trim();
+      if (!name) return;
+      state.username = name;
+      state.loggedIn = true;
+      render();
+    }
+
+    function toggleNotifications() {
+      state.showNotifications = !state.showNotifications;
+      render();
+    }
+
+    function addNotification(message) {
+      const newNotif = { id: Date.now(), message, time: 'just now' };
+      state.notifications = [newNotif, ...state.notifications];
+      render();
+      setTimeout(() => {
+        state.notifications = state.notifications.filter(n => n.id !== newNotif.id);
+        render();
+      }, 5000);
+    }
+
+    function openEditGoalModal() {
+      state.showEditGoal = true;
+      setTimeout(() => {
+        const input = document.getElementById('editGoalInput');
+        if (input) input.value = state.monthlyGoal;
+      }, 0);
+      render();
+    }
+
+    function handleEditGoal() {
+      const input = document.getElementById('editGoalInput');
+      if (!input) return;
+      const raw = input.value.trim();
+      const value = parseFloat(raw);
+      if (!isNaN(value) && value > 0) {
+        state.monthlyGoal = value;
+        addNotification(`Monthly goal updated to $${value.toFixed(2)}`);
+      }
+      state.showEditGoal = false;
+      render();
+    }
+
+    function cancelEditGoal() {
+      state.showEditGoal = false;
+      render();
+    }
+
+    function handleCompleteQuest(id) {
+      const quest = state.quests.find(q => q.id === id);
+      if (!quest || quest.completed) return;
+      quest.completed = true;
+      state.points += quest.reward;
+      state.money += quest.money;
+      addNotification(`Quest completed: ${quest.name}! +${quest.reward} points`);
+      render();
+    }
+
+    function updateNewRoutineName(val) {
+      state.newRoutine.name = val;
+    }
+
+    function updateNewRoutineTime(val) {
+      state.newRoutine.time = val;
+    }
+
+    function handleAddRoutine() {
+      const { name, time } = state.newRoutine;
+      if (!name.trim() || !time.trim()) return;
+      state.routines.push({ id: Date.now(), name: name.trim(), time: time.trim() });
+      state.newRoutine = { name: '', time: '' };
+      addNotification(`Routine added: ${name.trim()}`);
+      render();
+    }
+
+    function handleDeleteRoutine(id) {
+      state.routines = state.routines.filter(r => r.id !== id);
+      render();
+    }
+
+    function handleShopPurchase(id) {
+      const item = state.shopItems.find(i => i.id === id);
+      if (!item) return;
+      if (state.points < item.cost) return;
+      state.points -= item.cost;
+      addNotification(`Purchased ${item.name}! -${item.cost} points`);
+      render();
+    }
+
+    function logout() {
+      state.loggedIn = false;
+      state.username = '';
+      state.currentPage = 'home';
+      render();
+    }
+
+    // ===== RENDER =====
+    function renderLogin() {
+      return `
+        <div class="min-h-screen bg-gradient-to-br from-yellow-300 via-green-300 to-purple-400 flex items-center justify-center p-4">
+          <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm">
+            <div class="text-center mb-8">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-yellow-400 via-green-400 to-purple-500 flex items-center justify-center text-3xl mx-auto mb-4">
+                ⚡
+              </div>
+              <h1 class="text-4xl font-bold bg-gradient-to-r from-yellow-500 via-green-500 to-purple-600 bg-clip-text text-transparent">
+                Power Motif
+              </h1>
+              <p class="text-gray-600 mt-2">Save Energy, Save Money, Earn Points</p>
+            </div>
+            <div class="space-y-4">
+              <input
+                id="usernameInput"
+                type="text"
+                placeholder="Enter your name"
+                class="w-full p-3 border-2 border-green-300 rounded-lg focus:outline-none focus:border-purple-500"
+              />
+              <button
+                onclick="login()"
+                class="w-full bg-gradient-to-r from-yellow-400 via-green-400 to-purple-500 text-white font-bold py-3 rounded-lg hover:shadow-lg transition"
+              >
+                Log In
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      return `
+        <div class="bg-gradient-to-r from-yellow-400 via-green-400 to-purple-500 text-white p-4 sticky top-0 z-10 shadow-lg">
+          <div class="flex justify-between items-center max-w-4xl mx-auto">
+            <h1 class="text-2xl font-bold">Power Motif</h1>
+            <div class="relative">
+              <button onclick="toggleNotifications()" class="relative">
+                <span class="text-2xl">🔔</span>
+                ${
+                  state.notifications.length > 0
+                    ? `<span class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                         ${state.notifications.length}
+                       </span>`
+                    : ''
+                }
+              </button>
+              ${
+                state.showNotifications
+                  ? `<div class="absolute right-0 mt-2 w-64 bg-white text-gray-800 rounded-lg shadow-xl z-20 max-h-64 overflow-y-auto">
+                      ${
+                        state.notifications.length === 0
+                          ? '<p class="p-4 text-center text-gray-500">No notifications</p>'
+                          : state.notifications
+                              .map(
+                                n => `
+                                  <div class="border-b p-3 hover:bg-purple-50 cursor-pointer">
+                                    <p class="font-semibold text-sm">${n.message}</p>
+                                    <p class="text-xs text-gray-500">${n.time}</p>
+                                  </div>
+                                `
+                              )
+                              .join('')
+                      }
+                     </div>`
+                  : ''
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEditGoalModal() {
+      if (!state.showEditGoal) return '';
+      return `
+        <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+              <h2 class="text-2xl font-bold text-purple-600">Edit Monthly Goal</h2>
+              <button onclick="cancelEditGoal()">
+                <span class="text-xl">✖</span>
+              </button>
+            </div>
+            <input
+              id="editGoalInput"
+              type="number"
+              class="w-full p-3 border-2 border-green-300 rounded-lg mb-4"
+              value="${state.monthlyGoal}"
+            />
+            <div class="flex gap-2">
+              <button
+                onclick="handleEditGoal()"
+                class="flex-1 bg-gradient-to-r from-green-400 to-purple-500 text-white py-2 rounded-lg font-bold hover:shadow-lg"
+              >
+                Save
+              </button>
+              <button
+                onclick="cancelEditGoal()"
+                class="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg font-bold"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHomePage() {
+      const progressPercent = Math.min((state.money / state.monthlyGoal) * 100, 100);
+      const questsDone = state.quests.filter(q => q.completed).length;
+      const energySaved = (state.money * 0.04).toFixed(1);
+      const co2Prevented = (state.money * 0.4).toFixed(1);
+
+      return `
+        <div class="space-y-4">
+          <div
+            onclick="openEditGoalModal()"
+            class="bg-gradient-to-br from-yellow-200 to-green-200 rounded-2xl p-6 shadow-lg cursor-pointer hover:shadow-xl transition"
+          >
+            <p class="text-sm text-gray-700 mb-2">Monthly Savings (click to edit)</p>
+            <h2 class="text-4xl font-bold text-green-700 mb-4">$${state.money.toFixed(2)}</h2>
+            <div class="bg-white rounded-full h-4 overflow-hidden">
+              <div class="bg-gradient-to-r from-yellow-400 via-green-400 to-purple-500 h-full" style="width:${progressPercent}%;"></div>
+            </div>
+            <p class="text-xs text-gray-600 mt-2">
+              Goal: $${state.monthlyGoal} | ${progressPercent.toFixed(0)}% complete
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div class="bg-gradient-to-br from-purple-200 to-purple-300 rounded-2xl p-4 shadow-lg">
+              <p class="text-sm text-gray-700">Total Points</p>
+              <p class="text-3xl font-bold text-purple-700">${state.points}</p>
+            </div>
+            <div class="bg-gradient-to-br from-green-200 to-green-300 rounded-2xl p-4 shadow-lg">
+              <p class="text-sm text-gray-700">Quests Done</p>
+              <p class="text-3xl font-bold text-green-700">${questsDone}/${state.quests.length}</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-6 shadow-lg">
+            <h3 class="text-xl font-bold text-purple-600 mb-4">Quick Stats</h3>
+            <div class="space-y-2 text-sm">
+              <p>💡 <span class="font-semibold">Energy Saved:</span> ${energySaved} kWh</p>
+              <p>🌍 <span class="font-semibold">CO₂ Prevented:</span> ${co2Prevented} kg</p>
+              <p>📊 <span class="font-semibold">Streak:</span> 5 days active</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderQuestsPage() {
+      return `
+        <div class="space-y-3">
+          <h2 class="text-2xl font-bold text-purple-600 mb-4">Daily Quests</h2>
+          ${state.quests
+            .map(q => {
+              const cardClass = q.completed
+                ? 'bg-gray-100'
+                : 'bg-gradient-to-r from-yellow-100 to-green-100';
+              const titleClass = q.completed
+                ? 'text-gray-500 line-through'
+                : 'text-gray-800';
+              const rewardClass = q.completed
+                ? 'text-gray-400'
+                : 'text-purple-600';
+              const btnClass = q.completed
+                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                : 'bg-gradient-to-r from-green-400 to-purple-500 text-white hover:shadow-lg';
+              const btnLabel = q.completed ? '✓ Completed' : 'Complete';
+
+              return `
+                <div class="rounded-xl p-4 shadow-lg ${cardClass}">
+                  <div class="flex justify-between items-start mb-2">
+                    <h3 class="font-bold ${titleClass}">${q.name}</h3>
+                    <span class="text-lg font-bold ${rewardClass}">+${q.reward} pts</span>
+                  </div>
+                  <p class="text-sm text-gray-600 mb-3">Earn: $${q.money.toFixed(2)}</p>
+                  <button
+                    onclick="handleCompleteQuest(${q.id})"
+                    class="w-full py-2 rounded-lg font-bold transition ${btnClass}"
+                    ${q.completed ? 'disabled' : ''}
+                  >
+                    ${btnLabel}
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+
+    function renderShopPage() {
+      return `
+        <div class="space-y-4">
+          <h2 class="text-2xl font-bold text-purple-600 mb-4">Points Shop</h2>
+          <p class="text-lg font-semibold text-center text-gray-700 mb-4">
+            Your Points: <span class="text-purple-600">${state.points}</span>
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${state.shopItems
+              .map(item => {
+                const disabled = state.points < item.cost;
+                const btnClass = disabled
+                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-yellow-400 to-green-400 text-gray-800 hover:shadow-lg';
+                return `
+                  <div class="bg-white rounded-xl p-4 shadow-lg border-2 border-purple-200 hover:shadow-xl transition">
+                    <div class="text-4xl mb-2">${item.icon}</div>
+                    <h3 class="font-bold text-gray-800 mb-1">${item.name}</h3>
+                    <p class="text-lg text-purple-600 font-bold mb-3">${item.cost} points</p>
+                    <button
+                      onclick="handleShopPurchase(${item.id})"
+                      class="w-full py-2 rounded-lg font-bold transition ${btnClass}"
+                      ${disabled ? 'disabled' : ''}
+                    >
+                      Buy
+                    </button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRoutinesPage() {
+      return `
+        <div class="space-y-4">
+          <h2 class="text-2xl font-bold text-purple-600 mb-4">Daily Routines</h2>
+          <div class="bg-white rounded-xl p-4 shadow-lg space-y-3 border-2 border-green-200">
+            <h3 class="font-bold text-gray-800">Add New Routine</h3>
+            <input
+              type="text"
+              placeholder="Routine name (e.g., Turn off lights)"
+              value="${state.newRoutine.name}"
+              oninput="updateNewRoutineName(this.value)"
+              class="w-full p-2 border-2 border-green-300 rounded-lg focus:outline-none focus:border-purple-500"
+            />
+            <input
+              type="time"
+              value="${state.newRoutine.time}"
+              oninput="updateNewRoutineTime(this.value)"
+              class="w-full p-2 border-2 border-green-300 rounded-lg focus:outline-none focus:border-purple-500"
+            />
+            <button
+              onclick="handleAddRoutine()"
+              class="w-full bg-gradient-to-r from-yellow-400 to-green-400 text-gray-800 py-2 rounded-lg font-bold hover:shadow-lg flex items-center justify-center gap-2"
+            >
+              <span class="text-lg">➕</span> Add Routine
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            ${state.routines
+              .map(
+                r => `
+                  <div class="bg-gradient-to-r from-purple-100 to-green-100 rounded-lg p-4 flex justify-between items-center shadow-lg">
+                    <div>
+                      <p class="font-bold text-gray-800">${r.name}</p>
+                      <p class="text-sm text-gray-600">${r.time}</p>
+                    </div>
+                    <button
+                      onclick="handleDeleteRoutine(${r.id})"
+                      class="text-red-500 hover:bg-red-100 p-2 rounded-lg transition"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLeaderboardPage() {
+      return `
+        <div class="space-y-4">
+          <h2 class="text-2xl font-bold text-purple-600 mb-4">Leaderboard</h2>
+          <div class="space-y-2">
+            ${state.leaderboard
+              .map(user => {
+                const cardClass = user.isUser
+                  ? 'bg-gradient-to-r from-yellow-200 to-purple-200 border-2 border-purple-500'
+                  : 'bg-white';
+                const rankColor =
+                  user.rank === 1
+                    ? 'bg-yellow-500'
+                    : user.rank === 2
+                    ? 'bg-gray-400'
+                    : user.rank === 3
+                    ? 'bg-orange-600'
+                    : 'bg-purple-500';
+                return `
+                  <div class="rounded-xl p-4 shadow-lg ${cardClass}">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-white ${rankColor}">
+                          ${user.rank}
+                        </div>
+                        <div>
+                          <p class="font-bold text-gray-800">${user.name}</p>
+                          <p class="text-sm text-gray-600">$${user.saved.toFixed(2)} saved</p>
+                        </div>
+                      </div>
+                      <p class="font-bold text-purple-600">${user.points} pts</p>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProfilePage() {
+      const questsDone = state.quests.filter(q => q.completed).length;
+      return `
+        <div class="space-y-4">
+          <h2 class="text-2xl font-bold text-purple-600 mb-4">Profile</h2>
+          <div class="bg-gradient-to-br from-yellow-100 to-green-100 rounded-2xl p-6 shadow-lg text-center">
+            <div class="w-20 h-20 bg-gradient-to-br from-purple-400 to-pink-400 rounded-full mx-auto mb-4 flex items-center justify-center text-3xl">
+              👤
+            </div>
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">${state.username}</h3>
+            <p class="text-gray-600 mb-6">Energy Saver • Level 5</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white rounded-xl p-4 shadow-lg border-l-4 border-yellow-400">
+              <p class="text-xs text-gray-600">Total Points</p>
+              <p class="text-2xl font-bold text-yellow-600">${state.points}</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-lg border-l-4 border-green-400">
+              <p class="text-xs text-gray-600">Total Saved</p>
+              <p class="text-2xl font-bold text-green-600">$${state.money.toFixed(2)}</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-lg border-l-4 border-purple-400">
+              <p class="text-xs text-gray-600">Quests Done</p>
+              <p class="text-2xl font-bold text-purple-600">${questsDone}</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-lg border-l-4 border-pink-400">
+              <p class="text-xs text-gray-600">Routines Added</p>
+              <p class="text-2xl font-bold text-pink-600">${state.routines.length}</p>
+            </div>
+          </div>
+
+          <button
+            onclick="logout()"
+            class="w-full bg-gradient-to-r from-red-400 to-red-500 text-white py-3 rounded-lg font-bold hover:shadow-lg transition"
+          >
+            Log Out
+          </button>
+        </div>
+      `;
+    }
+
+    function renderBottomNav() {
+      const p = state.currentPage;
+      const base = 'flex-1 py-3 flex justify-center';
+      const active = 'text-purple-600 border-t-4 border-purple-600';
+      const inactive = 'text-gray-400';
+
+      return `
+        <div class="fixed bottom-0 left-0 right-0 bg-white border-t-2 border-purple-300 shadow-2xl">
+          <div class="flex justify-around max-w-4xl mx-auto">
+            <button onclick="goToPage('home')" class="${base} ${p === 'home' ? active : inactive}">
+              <span class="text-2xl">🏠</span>
+            </button>
+            <button onclick="goToPage('quests')" class="${base} ${p === 'quests' ? active : inactive}">
+              <span class="text-2xl">⚡</span>
+            </button>
+            <button onclick="goToPage('routines')" class="${base} ${p === 'routines' ? active : inactive}">
+              <span class="text-2xl">⏰</span>
+            </button>
+            <button onclick="goToPage('shop')" class="${base} ${p === 'shop' ? active : inactive}">
+              <span class="text-2xl">🎁</span>
+            </button>
+            <button onclick="goToPage('leaderboard')" class="${base} ${p === 'leaderboard' ? active : inactive}">
+              <span class="text-2xl">👥</span>
+            </button>
+            <button onclick="goToPage('profile')" class="${base} ${p === 'profile' ? active : inactive}">
+              <span class="text-2xl">👤</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (!state.loggedIn) {
+        app.innerHTML = renderLogin();
+        return;
+      }
+
+      let pageContent = '';
+      if (state.currentPage === 'home') pageContent = renderHomePage();
+      else if (state.currentPage === 'quests') pageContent = renderQuestsPage();
+      else if (state.currentPage === 'shop') pageContent = renderShopPage();
+      else if (state.currentPage === 'routines') pageContent = renderRoutinesPage();
+      else if (state.currentPage === 'leaderboard') pageContent = renderLeaderboardPage();
+      else if (state.currentPage === 'profile') pageContent = renderProfilePage();
+
+      app.innerHTML = `
+        <div class="bg-gradient-to-br from-yellow-50 via-green-50 to-purple-50 min-h-screen pb-24">
+          ${renderHeader()}
+          ${renderEditGoalModal()}
+          <div class="max-w-4xl mx-auto p-4">
+            ${pageContent}
+          </div>
+          ${renderBottomNav()}
+        </div>
+      `;
+    }
+
+    // Expose functions for inline handlers
+    window.goToPage = goToPage;
+    window.login = login;
+    window.toggleNotifications = toggleNotifications;
+    window.handleCompleteQuest = handleCompleteQuest;
+    window.updateNewRoutineName = updateNewRoutineName;
+    window.updateNewRoutineTime = updateNewRoutineTime;
+    window.handleAddRoutine = handleAddRoutine;
+    window.handleDeleteRoutine = handleDeleteRoutine;
+    window.handleShopPurchase = handleShopPurchase;
+    window.openEditGoalModal = openEditGoalModal;
+    window.handleEditGoal = handleEditGoal;
+    window.cancelEditGoal = cancelEditGoal;
+    window.logout = logout;
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
